@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <title>LBSNAA Folio v2 — UPSC Endless Handwritten Notebook</title>
+  <meta name="theme-color" content="#1e293b" />
+  <link rel="manifest" href="manifest.json" />
+  <!-- PDF.js for rendering imported PDFs directly onto the canvas (with graceful fallback if offline) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg-sidebar: #161e2e;
+      --bg-sidebar-hover: #222d44;
+      --bg-sidebar-active: #2c3a57;
+      --text-sidebar: #e2e8f0;
+      --text-sidebar-muted: #94a3b8;
+      --accent: #d97706;
+      --accent-soft: rgba(217, 119, 6, 0.16);
+      --toolbar-bg: #ffffff;
+      --toolbar-border: #e2e8f0;
+      --canvas-bg: #fdfbf7;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-light: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f1f5f9;
+      color: var(--text-main);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 285px;
+      min-width: 285px;
+      background: var(--bg-sidebar);
+      color: var(--text-sidebar);
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #0f172a;
+      transition: width 0.25s ease, min-width 0.25s ease;
+      z-index: 30;
+    }
+
+    .sidebar.collapsed {
+      width: 0;
+      min-width: 0;
+      overflow: hidden;
+      border-right: none;
+    }
+
+    .brand {
+      padding: 15px 16px 11px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-badge {
+      font-size: 10px;
+      background: var(--accent-soft);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .search-box {
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-sidebar-muted);
+    }
+
+    .subjects-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+    }
+
+    .subject-group {
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      overflow: hidden;
+    }
+
+    .subject-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .subject-header:hover {
+      background: var(--bg-sidebar-hover);
+    }
+
+    .subject-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .subject-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .add-page-mini {
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      width: 22px;
+      height: 22px;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .add-page-mini:hover {
+      background: var(--accent);
+    }
+
+    .pages-list {
+      padding: 4px 8px 8px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .page-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .page-item:hover {
+      background: var(--bg-sidebar-hover);
+    }
+
+    .page-item.active {
+      background: var(--bg-sidebar-active);
+      color: #ffffff;
+      font-weight: 600;
+      border-left: 3px solid #fbbf24;
+    }
+
+    .star-btn {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 0 2px;
+    }
+
+    .star-btn.starred {
+      color: #fbbf24;
+    }
+
+    .sidebar-footer {
+      padding: 10px 12px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .btn-dark {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.07);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .btn-dark:hover {
+      background: rgba(255,255,255,0.14);
+    }
+
+    /* Main Workspace */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+    }
+
+    .top-bar {
+      background: var(--toolbar-bg);
+      border-bottom: 1px solid var(--toolbar-border);
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 20;
+    }
+
+    .top-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .icon-btn {
+      padding: 5px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-light);
+      background: #ffffff;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover {
+      background: #f8fafc;
+    }
+
+    .icon-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #b45309;
+    }
+
+    .topic-title-input {
+      border: 1px solid transparent;
+      background: transparent;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      padding: 4px 8px;
+      border-radius: 6px;
+      min-width: 160px;
+    }
+
+    .topic-title-input:focus {
+      outline: none;
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
+
+    .tool-strip {
+      background: #f8fafc;
+      border-bottom: 1px solid var(--toolbar-border);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+
+    .color-swatch {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px #cbd5e1;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .color-swatch.selected {
+      box-shadow: 0 0 0 2px #0f172a;
+      transform: scale(1.1);
+    }
+
+    select.mini-select {
+      padding: 4px 7px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .save-status {
+      font-size: 11px;
+      color: #15803d;
+      font-weight: 700;
+      padding: 4px 8px;
+      background: #dcfce7;
+      border-radius: 999px;
+    }
+
+    /* Scrollable & Zoomable Endless Canvas Container */
+    .canvas-scroller {
+      flex: 1;
+      overflow: auto;
+      background: #cbd5e1;
+      padding: 20px 14px 60px;
+      position: relative;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .zoom-stage {
+      transform-origin: top center;
+      transition: transform 0.08s ease-out;
+      margin: 0 auto;
+    }
+
+    .sheet-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      background: var(--canvas-bg);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    canvas.note-canvas {
+      display: block;
+      width: 100%;
+    }
+
+    /* Embedded Attachments Layer (Images, Links, PDFs) */
+    .attachments-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .embed-card {
+      position: absolute;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 180px;
+      min-height: 70px;
+    }
+
+    .embed-header {
+      background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      cursor: move;
+      user-select: none;
+    }
+
+    .embed-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .embed-mini-btn {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 11px;
+      cursor: pointer;
+      color: #0f172a;
+    }
+
+    .embed-mini-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .embed-img {
+      width: 100%;
+      height: auto;
+      display: block;
+      pointer-events: none;
+    }
+
+    .embed-link-body {
+      padding: 10px 12px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .embed-link-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1d4ed8;
+      text-decoration: none;
+      word-break: break-word;
+    }
+
+    .embed-link-title:hover {
+      text-decoration: underline;
+    }
+
+    .embed-link-url {
+      font-size: 11px;
+      color: #64748b;
+      word-break: break-all;
+    }
+
+    .embed-pdf-frame {
+      width: 100%;
+      border: none;
+      display: block;
+      background: #fff;
+    }
+
+    .sticky-note {
+      position: absolute;
+      width: 230px;
+      min-height: 115px;
+      background: #fef08a;
+      border: 1px solid #eab308;
+      border-radius: 8px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+      padding: 8px;
+      z-index: 15;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sticky-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #854d0e;
+      cursor: move;
+      margin-bottom: 4px;
+      user-select: none;
+    }
+
+    .sticky-del {
+      background: none;
+      border: none;
+      color: #854d0e;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .sticky-body {
+      flex: 1;
+      border: none;
+      background: transparent;
+      resize: vertical;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #1e293b;
+      font-family: inherit;
+      outline: none;
+      min-height: 80px;
+    }
+
+    .extend-bar {
+      max-width: 1120px;
+      margin: 14px auto 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 16px;
+    }
+
+    .btn-primary {
+      background: #1e293b;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover {
+      background: #0f172a;
+    }
+
+    /* Floating Touch & Zoom HUD for Tablet */
+    .zoom-hud {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      z-index: 40;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .hud-btn {
+      background: rgba(255,255,255,0.14);
+      border: none;
+      color: #fff;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hud-btn:hover {
+      background: var(--accent);
+    }
+
+    @media print {
+      .sidebar, .top-bar, .tool-strip, .extend-bar, .zoom-hud {
+        display: none !important;
+      }
+      .canvas-scroller {
+        padding: 0;
+        background: #fff;
+        overflow: visible;
+      }
+      .zoom-stage {
+        transform: none !important;
+      }
+      .sheet-wrapper {
+        box-shadow: none;
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-title">
+          <span>LBSNAA Folio</span>
+          <span class="brand-badge">UPSC v2.0</span>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search subjects, topics, starred..." />
+      </div>
+
+      <div class="subjects-list" id="subjectsList"></div>
+
+      <div class="sidebar-footer">
+        <button class="btn-dark" id="addSubjectBtn">+ New UPSC Subject / Paper</button>
+        <button class="btn-dark" id="backupJsonBtn">💾 Backup All Notes (JSON)</button>
+        <button class="btn-dark" id="restoreJsonTriggerBtn">📂 Restore Notes Backup</button>
+        <input type="file" id="restoreJsonInput" accept="application/json" style="display:none" />
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-area">
+      <header class="top-bar">
+        <div class="top-group">
+          <button class="icon-btn" id="toggleSidebarBtn" title="Toggle Subjects">☰ Binder</button>
+          <span id="subjectPill" style="font-size:11.5px; font-weight:700; padding:4px 8px; border-radius:999px; background:#fef3c7; color:#92400e;">GS Paper I</span>
+          <input type="text" class="topic-title-input" id="topicTitleInput" value="Topic Title" />
+        </div>
+
+        <div class="top-group">
+          <!-- Input / Touch & Stylus Settings -->
+          <label style="display:inline-flex; align-items:center; gap:4px; font-size:11.5px; font-weight:700; color:#334155;">
+            Input:
+            <select class="mini-select" id="inputModeSelect" title="Control how stylus and finger touch behave">
+              <option value="stylus-only">✒️ Stylus Draws | 👆 1-Finger Scrolls & 2-Finger Zooms</option>
+              <option value="touch-draw">👆 Finger & Stylus Draw | 2-Finger Pan/Zoom</option>
+              <option value="pan-only">🖐️ Hand Pan / Read Mode (No Drawing)</option>
+            </select>
+          </label>
+
+          <button class="icon-btn" id="exportPngBtn" title="Export High-Res PNG">🖼️ PNG</button>
+          <button class="icon-btn" id="printPdfBtn" title="Print or Save as PDF">🖨️ Print/PDF</button>
+          <span class="save-status" id="saveStatus">Saved Forever</span>
+        </div>
+      </header>
+
+      <div class="tool-strip">
+        <!-- Writing & Calligraphy Tools -->
+        <button class="icon-btn active" data-tool="pen" id="toolPen">✒️ Pen</button>
+        <button class="icon-btn" data-tool="calligraphy" id="toolCalligraphy" title="Pressure & angle sensitive nib for headings and neat UPSC notes">🖋️ Calligraphy</button>
+        <button class="icon-btn" data-tool="highlighter" id="toolHighlighter">🖍️ Highlighter</button>
+        <button class="icon-btn" data-tool="eraser" id="toolEraser">🧹 Eraser</button>
+        <button class="icon-btn" data-tool="line" id="toolLine">📏 Line</button>
+        <button class="icon-btn" data-tool="rect" id="toolRect">⬜ Box</button>
+
+        <span>|</span>
+        <!-- Colors -->
+        <button class="color-swatch selected" data-color="#0f172a" style="background:#0f172a" title="Ink Black"></button>
+        <button class="color-swatch" data-color="#1d4ed8" style="background:#1d4ed8" title="Royal Blue"></button>
+        <button class="color-swatch" data-color="#b91c1c" style="background:#b91c1c" title="Crimson Red"></button>
+        <button class="color-swatch" data-color="#15803d" style="background:#15803d" title="Forest Green"></button>
+        <button class="color-swatch" data-color="#7c3aed" style="background:#7c3aed" title="Royal Purple"></button>
+        <button class="color-swatch" data-color="#facc15" style="background:#facc15" title="Highlight Yellow"></button>
+
+        <label style="display:flex; align-items:center; gap:3px; font-weight:600;">
+          Size:
+          <input type="range" id="sizeSlider" min="1" max="28" value="3" style="width:62px;" />
+        </label>
+
+        <span>|</span>
+        <!-- Insert Attachments: Picture, Link, PDF, Sticky -->
+        <button class="icon-btn" id="insertImgBtn" title="Insert Map, Diagram, or Photo">🖼️ +Picture</button>
+        <input type="file" id="imgFileInput" accept="image/*" style="display:none" />
+
+        <button class="icon-btn" id="insertPdfBtn" title="Import PDF Handout / NCERT Pages to Annotate">📄 +PDF</button>
+        <input type="file" id="pdfFileInput" accept="application/pdf" style="display:none" />
+
+        <button class="icon-btn" id="insertLinkBtn" title="Add Reference Link (PIB, PRS, Hindu, YouTube)">🔗 +Link</button>
+        <button class="icon-btn" id="addStickyBtn" title="Add Value-Addition Sticky Note">📌 +Sticky</button>
+
+        <span>|</span>
+        <select class="mini-select" id="templateSelect" title="Paper Template">
+          <option value="dotted">Dotted Grid</option>
+          <option value="cornell">Cornell UPSC</option>
+          <option value="ruled">Mains Ruled</option>
+          <option value="grid">Graph Grid</option>
+          <option value="blank">Plain Ivory</option>
+        </select>
+
+        <button class="icon-btn" id="undoBtn">↩️ Undo</button>
+        <button class="icon-btn" id="clearPageBtn" style="color:#b91c1c;">🗑️ Clear</button>
+      </div>
+
+      <div class="canvas-scroller" id="canvasScroller">
+        <div class="zoom-stage" id="zoomStage">
+          <div class="sheet-wrapper" id="sheetWrapper">
+            <canvas class="note-canvas" id="noteCanvas"></canvas>
+            <div class="attachments-layer" id="attachmentsLayer"></div>
+          </div>
+        </div>
+
+        <div class="extend-bar">
+          <div id="heightInfo" style="font-size:12px; color:#475569; font-weight:600;">
+            Endless Sheet Height: 2400px (Auto-expands as you write near bottom)
+          </div>
+          <button class="btn-primary" id="extendPageBtn">+ Extend Endless Page (+1200px)</button>
+        </div>
+      </div>
+
+      <!-- Floating Zoom & Scroll HUD -->
+      <div class="zoom-hud">
+        <button class="hud-btn" id="scrollTopBtn" title="Scroll to Top">↑</button>
+        <button class="hud-btn" id="zoomOutBtn" title="Zoom Out">−</button>
+        <span id="zoomLabel" style="min-width:42px; text-align:center;">100%</span>
+        <button class="hud-btn" id="zoomInBtn" title="Zoom In">+</button>
+        <button class="hud-btn" id="zoomResetBtn" title="Reset Zoom to 100%" style="width:auto; border-radius:999px; padding:0 8px; font-size:11px;">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.worker.min.js";
+    }
+
+    const DB_NAME = "LBSNAA_UPSC_FOLIO_DB_V2";
+    const DB_VERSION = 1;
+    const STORE_NAME = "workspace";
+
+    const DEFAULT_DATA = {
+      activeSubjectId: "gs1",
+      activePageId: "gs1-p1",
+      subjects: [
+        {
+          id: "gs1",
+          name: "GS Paper I — History, Society & Geo",
+          color: "#d97706",
+          pages: [
+            {
+              id: "gs1-p1",
+              title: "Indus Valley & Monsoon Dynamics",
+              starred: true,
+              template: "dotted",
+              height: 2400,
+              strokes: [],
+              stickies: [
+                { id: "s1", x: 640, y: 90, title: "Prelims / Mains Anchor", text: "SW Monsoon: Bay of Bengal & Arabian Sea branches; El Nino & IOD impact." }
+              ],
+              attachments: []
+            },
+            { id: "gs1-p2", title: "Modern India: 1857 to 1947", starred: false, template: "cornell", height: 2400, strokes: [], stickies: [], attachments: [] }
+          ]
+        },
+        {
+          id: "gs2",
+          name: "GS Paper II — Polity, Governance & IR",
+          color: "#2563eb",
+          pages: [
+            { id: "gs2-p1", title: "Fundamental Rights & Basic Structure", starred: true, template: "cornell", height: 2400, strokes: [], stickies: [], attachments: [] }
+          ]
+        },
+        {
+          id: "gs3",
+          name: "GS Paper III — Economy, Env & Security",
+          color: "#16a34a",
+          pages: [
+            { id: "gs3-p1", title: "Monetary Policy, Inflation & Agri", starred: false, template: "dotted", height: 2400, strokes: [], stickies: [], attachments: [] }
+          ]
+        },
+        {
+          id: "gs4",
+          name: "GS Paper IV — Ethics & Case Studies",
+          color: "#7c3aed",
+          pages: [
+            { id: "gs4-p1", title: "Probity in Governance & Thinkers", starred: false, template: "ruled", height: 2400, strokes: [], stickies: [], attachments: [] }
+          ]
+        },
+        {
+          id: "essay-ca",
+          name: "Essay & Current Affairs (PIB/Hindu)",
+          color: "#dc2626",
+          pages: [
+            { id: "ca-p1", title: "Monthly Editorial & Data Bank", starred: false, template: "cornell", height: 2400, strokes: [], stickies: [], attachments: [] }
+          ]
+        },
+        {
+          id: "optional",
+          name: "Optional Subject Notes",
+          color: "#0d9488",
+          pages: [
+            { id: "opt-p1", title: "Core Theories & Scholars", starred: false, template: "dotted", height: 2400, strokes: [], stickies: [], attachments: [] }
+          ]
+        }
+      ]
+    };
+
+    let db = null;
+    let state = structuredClone(DEFAULT_DATA);
+    let currentTool = "pen";
+    let currentColor = "#0f172a";
+    let currentSize = 3;
+    let inputMode = "stylus-only"; // "stylus-only" | "touch-draw" | "pan-only"
+    let zoomLevel = 1.0;
+
+    let isDrawing = false;
+    let activeStroke = null;
+    let shapeStart = null;
+    let searchQuery = "";
+
+    // Multi-touch Pinch-to-Zoom & Two-Finger Scroll state
+    let activePointers = new Map();
+    let initialPinchDist = 0;
+    let initialPinchZoom = 1.0;
+    let lastPanCenter = null;
+
+    // Cache loaded HTMLImageElements so canvas redraws stay fast
+    const imageCache = new Map();
+
+    const canvas = document.getElementById("noteCanvas");
+    const ctx = canvas.getContext("2d");
+    const sheetWrapper = document.getElementById("sheetWrapper");
+    const zoomStage = document.getElementById("zoomStage");
+    const canvasScroller = document.getElementById("canvasScroller");
+    const attachmentsLayer = document.getElementById("attachmentsLayer");
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function loadFromDB() {
+      await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.get("upsc_folio_state_v2");
+        req.onsuccess = () => {
+          if (req.result) {
+            state = req.result;
+          }
+          resolve();
+        };
+        req.onerror = () => resolve();
+      });
+    }
+
+    let saveTimer = null;
+    function scheduleSave() {
+      const badge = document.getElementById("saveStatus");
+      badge.textContent = "Saving...";
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        if (!db) return;
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(state, "upsc_folio_state_v2");
+        tx.oncomplete = () => {
+          badge.textContent = "Saved Forever";
+        };
+      }, 150);
+    }
+
+    function getActiveSubject() {
+      return state.subjects.find(s => s.id === state.activeSubjectId) || state.subjects[0];
+    }
+
+    function getActivePage() {
+      const subj = getActiveSubject();
+      return subj.pages.find(p => p.id === state.activePageId) || subj.pages[0];
+    }
+
+    function applyZoom(newZoom) {
+      zoomLevel = Math.min(2.6, Math.max(0.55, Number(newZoom.toFixed(2))));
+      zoomStage.style.transform = `scale(${zoomLevel})`;
+      const baseHeight = getActivePage().height || 2400;
+      zoomStage.style.height = `${Math.ceil(baseHeight * zoomLevel)}px`;
+      document.getElementById("zoomLabel").textContent = `${Math.round(zoomLevel * 100)}%`;
+    }
+
+    function updateTouchBehavior() {
+      if (inputMode === "stylus-only") {
+        // Browser handles 1-finger vertical/horizontal scroll natively; stylus triggers pointer events
+        canvas.style.touchAction = "pan-x pan-y";
+      } else if (inputMode === "touch-draw") {
+        // 1-finger draws on canvas; 2-finger pinch/pan handled in JS
+        canvas.style.touchAction = "none";
+      } else {
+        // Pan-only read mode
+        canvas.style.touchAction = "pan-x pan-y pinch-zoom";
+      }
+    }
+
+    function renderSidebar() {
+      const container = document.getElementById("subjectsList");
+      container.innerHTML = "";
+      const q = searchQuery.trim().toLowerCase();
+
+      state.subjects.forEach(subj => {
+        const filteredPages = q
+          ? subj.pages.filter(p => p.title.toLowerCase().includes(q) || subj.name.toLowerCase().includes(q))
+          : subj.pages;
+
+        if (q && filteredPages.length === 0 && !subj.name.toLowerCase().includes(q)) return;
+
+        const group = document.createElement("div");
+        group.className = "subject-group";
+
+        const header = document.createElement("div");
+        header.className = "subject-header";
+        header.innerHTML = `
+          <div class="subject-left">
+            <span class="subject-dot" style="background:${subj.color}"></span>
+            <span>${subj.name}</span>
+          </div>
+          <button class="add-page-mini" title="New Topic Sheet">+</button>
+        `;
+
+        header.querySelector(".add-page-mini").addEventListener("click", (e) => {
+          e.stopPropagation();
+          const title = prompt(`New topic note under ${subj.name}:`, "New Topic Note");
+          if (!title) return;
+          const newPage = {
+            id: `${subj.id}-p-${Date.now()}`,
+            title: title.trim(),
+            starred: false,
+            template: "dotted",
+            height: 2400,
+            strokes: [],
+            stickies: [],
+            attachments: []
+          };
+          subj.pages.push(newPage);
+          state.activeSubjectId = subj.id;
+          state.activePageId = newPage.id;
+          scheduleSave();
+          renderAll();
+        });
+
+        const pagesDiv = document.createElement("div");
+        pagesDiv.className = "pages-list";
+
+        (q ? filteredPages : subj.pages).forEach(page => {
+          const item = document.createElement("div");
+          item.className = "page-item" + (page.id === getActivePage().id ? " active" : "");
+          item.innerHTML = `
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${page.title}</span>
+            <button class="star-btn ${page.starred ? "starred" : ""}" title="Star for Revision">★</button>
+          `;
+
+          item.addEventListener("click", () => {
+            state.activeSubjectId = subj.id;
+            state.activePageId = page.id;
+            scheduleSave();
+            renderAll();
+          });
+
+          item.querySelector(".star-btn").addEventListener("click", (e) => {
+            e.stopPropagation();
+            page.starred = !page.starred;
+            scheduleSave();
+            renderSidebar();
+          });
+
+          pagesDiv.appendChild(item);
+        });
+
+        group.appendChild(header);
+        group.appendChild(pagesDiv);
+        container.appendChild(group);
+      });
+    }
+
+    function resizeAndRenderCanvas() {
+      const page = getActivePage();
+      const width = sheetWrapper.clientWidth || 920;
+      const height = page.height || 2400;
+      const dpr = window.devicePixelRatio || 1;
+
+      sheetWrapper.style.height = `${height}px`;
+      zoomStage.style.height = `${Math.ceil(height * zoomLevel)}px`;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawSheetBackground(width, height, page.template || "dotted");
+      drawAllStrokes(page.strokes || []);
+      renderAttachmentsAndStickies(page);
+
+      document.getElementById("heightInfo").textContent =
+        `Endless Sheet Height: ${height}px (Auto-expands as you write near bottom)`;
+    }
+
+    function drawSheetBackground(width, height, template) {
+      ctx.fillStyle = "#fdfbf7";
+      ctx.fillRect(0, 0, width, height);
+
+      if (template === "dotted") {
+        ctx.fillStyle = "#cbd5e1";
+        const step = 24;
+        for (let y = 24; y < height; y += step) {
+          for (let x = 24; x < width; x += step) {
+            ctx.beginPath();
+            ctx.arc(x, y, 1.25, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (template === "grid") {
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1;
+        const step = 28;
+        ctx.beginPath();
+        for (let x = 0; x <= width; x += step) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+        }
+        for (let y = 0; y <= height; y += step) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.stroke();
+      } else if (template === "ruled") {
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1;
+        const step = 34;
+        ctx.beginPath();
+        for (let y = 56; y < height; y += step) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(220, 38, 38, 0.35)";
+        ctx.beginPath();
+        ctx.moveTo(76, 0);
+        ctx.lineTo(76, height);
+        ctx.stroke();
+      } else if (template === "cornell") {
+        const cueWidth = Math.min(240, Math.floor(width * 0.24));
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cueWidth, 0);
+        ctx.lineTo(cueWidth, height);
+        ctx.stroke();
+
+        ctx.fillStyle = "#64748b";
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText("KEYWORDS / PYQs / ARTICLES", 14, 24);
+        ctx.fillText("DETAILED CLASS NOTES & DIAGRAMS", cueWidth + 16, 24);
+
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let y = 52; y < height; y += 34) {
+          ctx.moveTo(12, y);
+          ctx.lineTo(width - 12, y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // Broad-edge angled calligraphy nib renderer (40-degree nib angle + stylus pressure & velocity)
+    function drawCalligraphySegment(p1, p2, color, baseSize) {
+      const nibAngle = -Math.PI / 4.5; // ~ -40 degrees classic fountain/calligraphy nib
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const dist = Math.hypot(dx, dy);
+      const steps = Math.max(1, Math.ceil(dist / 1.5));
+
+      const pressure1 = p1.p && p1.p > 0 ? p1.p : 0.55;
+      const pressure2 = p2.p && p2.p > 0 ? p2.p : 0.55;
+
+      ctx.fillStyle = color;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = p1.x + dx * t;
+        const y = p1.y + dy * t;
+        const p = pressure1 + (pressure2 - pressure1) * t;
+        const nibWidth = Math.max(2, baseSize * (1.2 + p * 2.2));
+        const nibHeight = Math.max(1, baseSize * 0.34);
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(nibAngle);
+        ctx.fillRect(-nibWidth / 2, -nibHeight / 2, nibWidth, nibHeight);
+        ctx.restore();
+      }
+    }
+
+    function renderSingleStroke(s) {
+      if (!s || !s.points || s.points.length === 0) return;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (s.tool === "calligraphy") {
+        ctx.globalAlpha = 1;
+        if (s.points.length === 1) {
+          drawCalligraphySegment(s.points[0], s.points[0], s.color, s.size);
+        } else {
+          for (let i = 1; i < s.points.length; i++) {
+            drawCalligraphySegment(s.points[i - 1], s.points[i], s.color, s.size);
+          }
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (s.tool === "highlighter") {
+        ctx.globalAlpha = 0.32;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = Math.max(s.size * 3.5, 14);
+      } else if (s.tool === "eraser") {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "#fdfbf7";
+        ctx.lineWidth = Math.max(s.size * 4, 18);
+      } else {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.size;
+      }
+
+      if (s.tool === "line" && s.points.length >= 2) {
+        const a = s.points[0];
+        const b = s.points[s.points.length - 1];
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      } else if (s.tool === "rect" && s.points.length >= 2) {
+        const a = s.points[0];
+        const b = s.points[s.points.length - 1];
+        ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(s.points[0].x, s.points[0].y);
+        for (let i = 1; i < s.points.length; i++) {
+          ctx.lineTo(s.points[i].x, s.points[i].y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawAllStrokes(strokes) {
+      strokes.forEach(renderSingleStroke);
+    }
+
+    function getCanvasPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      // Account for CSS zoom scale on sheetWrapper
+      const scaleX = (sheetWrapper.clientWidth || rect.width) / rect.width;
+      const scaleY = (sheetWrapper.clientHeight || rect.height) / rect.height;
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY,
+        p: typeof e.pressure === "number" && e.pressure > 0 ? e.pressure : 0.55
+      };
+    }
+
+    function canDrawPointer(e) {
+      if (inputMode === "pan-only") return false;
+      if (inputMode === "stylus-only") {
+        return e.pointerType === "pen" || e.pointerType === "mouse";
+      }
+      // In touch-draw mode, draw only when 1 pointer is active (2+ pointers pinch/scroll)
+      return activePointers.size <= 1;
+    }
+
+    // Pinch-to-zoom & Two-finger scroll support on the scroller
+    canvasScroller.addEventListener("pointerdown", (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        // Cancel any accidental single-finger stroke when 2nd finger touches down
+        if (isDrawing) {
+          isDrawing = false;
+          activeStroke = null;
+          resizeAndRenderCanvas();
+        }
+        const pts = Array.from(activePointers.values());
+        initialPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        initialPinchZoom = zoomLevel;
+        lastPanCenter = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      }
+    }, true);
+
+    canvasScroller.addEventListener("pointermove", (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const center = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+
+        if (initialPinchDist > 10) {
+          const factor = dist / initialPinchDist;
+          applyZoom(initialPinchZoom * factor);
+        }
+        if (lastPanCenter) {
+          canvasScroller.scrollLeft -= (center.x - lastPanCenter.x);
+          canvasScroller.scrollTop -= (center.y - lastPanCenter.y);
+        }
+        lastPanCenter = center;
+      }
+    }, true);
+
+    function removePointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) {
+        initialPinchDist = 0;
+        lastPanCenter = null;
+      }
+    }
+    canvasScroller.addEventListener("pointerup", removePointer, true);
+    canvasScroller.addEventListener("pointercancel", removePointer, true);
+
+    // Ctrl + Mouse Wheel Zoom support
+    canvasScroller.addEventListener("wheel", (e) => {
+      if (e.ctrlKey) {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        applyZoom(zoomLevel + delta);
+      }
+    }, { passive: false });
+
+    // Stylus / Pen Canvas Drawing Handlers
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!canDrawPointer(e)) return;
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      isDrawing = true;
+      const pt = getCanvasPoint(e);
+      shapeStart = pt;
+      activeStroke = {
+        tool: currentTool,
+        color: currentColor,
+        size: currentSize,
+        points: [pt]
+      };
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isDrawing || !activeStroke || activePointers.size >= 2) return;
+      e.preventDefault();
+      const pt = getCanvasPoint(e);
+      const page = getActivePage();
+
+      if (currentTool === "line" || currentTool === "rect") {
+        activeStroke.points = [shapeStart, pt];
+        resizeAndRenderCanvas();
+        renderSingleStroke(activeStroke);
+      } else {
+        const prev = activeStroke.points[activeStroke.points.length - 1];
+        activeStroke.points.push(pt);
+        renderSingleStroke({ ...activeStroke, points: [prev, pt] });
+      }
+
+      // Auto-expand endless page when writing near bottom
+      if (pt.y > page.height - 180) {
+        page.height += 1000;
+        scheduleSave();
+        resizeAndRenderCanvas();
+      }
+    });
+
+    function finishStroke() {
+      if (!isDrawing || !activeStroke) return;
+      isDrawing = false;
+      const page = getActivePage();
+      page.strokes.push(activeStroke);
+      activeStroke = null;
+      shapeStart = null;
+      scheduleSave();
+      resizeAndRenderCanvas();
+    }
+
+    canvas.addEventListener("pointerup", finishStroke);
+    canvas.addEventListener("pointercancel", finishStroke);
+
+    // Render Embedded Pictures, Links, PDFs & Stickies
+    function renderAttachmentsAndStickies(page) {
+      attachmentsLayer.innerHTML = "";
+      page.attachments = page.attachments || [];
+      page.stickies = page.stickies || [];
+
+      page.attachments.forEach((att) => {
+        const card = document.createElement("div");
+        card.className = "embed-card";
+        card.style.left = `${att.x}px`;
+        card.style.top = `${att.y}px`;
+        card.style.width = `${att.w || 340}px`;
+
+        const header = document.createElement("div");
+        header.className = "embed-header";
+        header.innerHTML = `
+          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${att.label || att.type.toUpperCase()}</span>
+          <div class="embed-actions">
+            <button class="embed-mini-btn" data-act="smaller" title="Shrink">−</button>
+            <button class="embed-mini-btn" data-act="larger" title="Enlarge">+</button>
+            <button class="embed-mini-btn" data-act="del" title="Remove">✕</button>
+          </div>
+        `;
+
+        // Drag attachment card
+        let dragging = false;
+        let offsetX = 0, offsetY = 0;
+        header.addEventListener("pointerdown", (e) => {
+          if (e.target.closest("button")) return;
+          dragging = true;
+          offsetX = (e.clientX / zoomLevel) - att.x;
+          offsetY = (e.clientY / zoomLevel) - att.y;
+          header.setPointerCapture(e.pointerId);
+        });
+        header.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          att.x = Math.max(0, (e.clientX / zoomLevel) - offsetX);
+          att.y = Math.max(0, (e.clientY / zoomLevel) - offsetY);
+          card.style.left = `${att.x}px`;
+          card.style.top = `${att.y}px`;
+        });
+        header.addEventListener("pointerup", () => {
+          if (dragging) {
+            dragging = false;
+            scheduleSave();
+          }
+        });
+
+        header.querySelector('[data-act="smaller"]').addEventListener("click", () => {
+          att.w = Math.max(180, (att.w || 340) - 50);
+          scheduleSave();
+          renderAttachmentsAndStickies(page);
+        });
+        header.querySelector('[data-act="larger"]').addEventListener("click", () => {
+          att.w = Math.min(1040, (att.w || 340) + 60);
+          scheduleSave();
+          renderAttachmentsAndStickies(page);
+        });
+        header.querySelector('[data-act="del"]').addEventListener("click", () => {
+          page.attachments = page.attachments.filter(item => item.id !== att.id);
+          scheduleSave();
+          renderAttachmentsAndStickies(page);
+        });
+
+        card.appendChild(header);
+
+        if (att.type === "image") {
+          const img = document.createElement("img");
+          img.className = "embed-img";
+          img.src = att.src;
+          card.appendChild(img);
+        } else if (att.type === "link") {
+          const body = document.createElement("div");
+          body.className = "embed-link-body";
+          body.innerHTML = `
+            <a class="embed-link-title" href="${att.url}" target="_blank" rel="noopener noreferrer">🔗 ${att.title || att.url}</a>
+            <div class="embed-link-url">${att.url}</div>
+            ${att.note ? `<div style="font-size:12px; color:#334155; margin-top:4px;">${att.note}</div>` : ""}
+          `;
+          card.appendChild(body);
+        } else if (att.type === "pdf-page") {
+          const img = document.createElement("img");
+          img.className = "embed-img";
+          img.src = att.src;
+          card.appendChild(img);
+        }
+
+        attachmentsLayer.appendChild(card);
+      });
+
+      // Render Sticky Notes
+      page.stickies.forEach((st) => {
+        const el = document.createElement("div");
+        el.className = "sticky-note";
+        el.style.left = `${st.x}px`;
+        el.style.top = `${st.y}px`;
+        el.innerHTML = `
+          <div class="sticky-header">
+            <span>📌 ${st.title || "Note Card"}</span>
+            <button class="sticky-del" title="Remove">✕</button>
+          </div>
+          <textarea class="sticky-body" placeholder="Write Prelims fact, article, or GS mains point...">${st.text || ""}</textarea>
+        `;
+
+        const header = el.querySelector(".sticky-header");
+        let dragging = false;
+        let offsetX = 0, offsetY = 0;
+
+        header.addEventListener("pointerdown", (e) => {
+          dragging = true;
+          offsetX = (e.clientX / zoomLevel) - st.x;
+          offsetY = (e.clientY / zoomLevel) - st.y;
+          header.setPointerCapture(e.pointerId);
+        });
+
+        header.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          st.x = Math.max(0, (e.clientX / zoomLevel) - offsetX);
+          st.y = Math.max(0, (e.clientY / zoomLevel) - offsetY);
+          el.style.left = `${st.x}px`;
+          el.style.top = `${st.y}px`;
+        });
+
+        header.addEventListener("pointerup", () => {
+          if (dragging) {
+            dragging = false;
+            scheduleSave();
+          }
+        });
+
+        el.querySelector(".sticky-body").addEventListener("input", (e) => {
+          st.text = e.target.value;
+          scheduleSave();
+        });
+
+        el.querySelector(".sticky-del").addEventListener("click", () => {
+          page.stickies = page.stickies.filter(item => item.id !== st.id);
+          scheduleSave();
+          renderAttachmentsAndStickies(page);
+        });
+
+        attachmentsLayer.appendChild(el);
+      });
+    }
+
+    function renderAll() {
+      const subj = getActiveSubject();
+      const page = getActivePage();
+
+      document.getElementById("subjectPill").textContent = subj.name;
+      document.getElementById("subjectPill").style.background = `${subj.color}22`;
+      document.getElementById("subjectPill").style.color = subj.color;
+      document.getElementById("topicTitleInput").value = page.title;
+      document.getElementById("templateSelect").value = page.template || "dotted";
+
+      renderSidebar();
+      resizeAndRenderCanvas();
+    }
+
+    // Tool & UI Listeners
+    document.querySelectorAll("[data-tool]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-tool]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTool = btn.dataset.tool;
+      });
+    });
+
+    document.querySelectorAll(".color-swatch").forEach(sw => {
+      sw.addEventListener("click", () => {
+        document.querySelectorAll(".color-swatch").forEach(s => s.classList.remove("selected"));
+        sw.classList.add("selected");
+        currentColor = sw.dataset.color;
+      });
+    });
+
+    document.getElementById("sizeSlider").addEventListener("input", (e) => {
+      currentSize = Number(e.target.value);
+    });
+
+    document.getElementById("inputModeSelect").addEventListener("change", (e) => {
+      inputMode = e.target.value;
+      updateTouchBehavior();
+    });
+
+    document.getElementById("templateSelect").addEventListener("change", (e) => {
+      const page = getActivePage();
+      page.template = e.target.value;
+      scheduleSave();
+      resizeAndRenderCanvas();
+    });
+
+    document.getElementById("topicTitleInput").addEventListener("input", (e) => {
+      const page = getActivePage();
+      page.title = e.target.value;
+      scheduleSave();
+      renderSidebar();
+    });
+
+    // Insert Picture (Compressed smoothly for permanent IndexedDB storage)
+    document.getElementById("insertImgBtn").addEventListener("click", () => {
+      document.getElementById("imgFileInput").click();
+    });
+
+    document.getElementById("imgFileInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const tempImg = new Image();
+        tempImg.onload = () => {
+          const maxW = 1100;
+          let w = tempImg.width;
+          let h = tempImg.height;
+          if (w > maxW) {
+            h = Math.round((h * maxW) / w);
+            w = maxW;
+          }
+          const off = document.createElement("canvas");
+          off.width = w;
+          off.height = h;
+          off.getContext("2d").drawImage(tempImg, 0, 0, w, h);
+          const dataUrl = off.toDataURL("image/jpeg", 0.86);
+
+          const page = getActivePage();
+          page.attachments = page.attachments || [];
+          const spawnY = Math.round(canvasScroller.scrollTop / zoomLevel) + 60;
+          page.attachments.push({
+            id: "img-" + Date.now(),
+            type: "image",
+            label: "🖼️ " + file.name,
+            src: dataUrl,
+            x: 80,
+            y: spawnY,
+            w: Math.min(440, w)
+          });
+          if (spawnY + 500 > page.height) page.height = spawnY + 900;
+          scheduleSave();
+          resizeAndRenderCanvas();
+        };
+        tempImg.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    });
+
+    // Insert Reference Link
+    document.getElementById("insertLinkBtn").addEventListener("click", () => {
+      const rawUrl = prompt("Paste URL (PIB, The Hindu, PRS India, YouTube lecture, etc.):", "https://");
+      if (!rawUrl || rawUrl.trim() === "https://") return;
+      const url = rawUrl.trim().startsWith("http") ? rawUrl.trim() : "https://" + rawUrl.trim();
+      const title = prompt("Link Title / Reference Label:", "UPSC Reference Source") || url;
+      const note = prompt("Optional key takeaway for revision:", "") || "";
+
+      const page = getActivePage();
+      page.attachments = page.attachments || [];
+      const spawnY = Math.round(canvasScroller.scrollTop / zoomLevel) + 70;
+      page.attachments.push({
+        id: "lnk-" + Date.now(),
+        type: "link",
+        label: "🔗 Reference Link",
+        url,
+        title: title.trim(),
+        note: note.trim(),
+        x: 90,
+        y: spawnY,
+        w: 360
+      });
+      scheduleSave();
+      renderAttachmentsAndStickies(page);
+    });
+
+    // Insert PDF Pages (Renders PDF pages onto the endless sheet so you can write & highlight on top)
+    document.getElementById("insertPdfBtn").addEventListener("click", () => {
+      document.getElementById("pdfFileInput").click();
+    });
+
+    document.getElementById("pdfFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!window.pdfjsLib) {
+        alert("PDF renderer requires internet once to load PDF.js, or convert PDF pages to images first.");
+        return;
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const maxPages = Math.min(pdf.numPages, 12);
+      const countStr = prompt(
+        `This PDF has ${pdf.numPages} pages. How many pages from page 1 do you want to place onto this endless sheet? (Max 12 at once)`,
+        String(Math.min(pdf.numPages, 4))
+      );
+      const pagesToImport = Math.min(pdf.numPages, Math.max(1, parseInt(countStr || "1", 10) || 1));
+
+      const page = getActivePage();
+      page.attachments = page.attachments || [];
+      let cursorY = Math.round(canvasScroller.scrollTop / zoomLevel) + 60;
+
+      for (let pNum = 1; pNum <= pagesToImport; pNum++) {
+        const pdfPage = await pdf.getPage(pNum);
+        const viewport = pdfPage.getViewport({ scale: 1.5 });
+        const off = document.createElement("canvas");
+        off.width = viewport.width;
+        off.height = viewport.height;
+        await pdfPage.render({ canvasContext: off.getContext("2d"), viewport }).promise;
+
+        const dataUrl = off.toDataURL("image/jpeg", 0.85);
+        const cardW = 680;
+        const cardH = Math.round((viewport.height / viewport.width) * cardW);
+
+        page.attachments.push({
+          id: `pdf-${Date.now()}-${pNum}`,
+          type: "pdf-page",
+          label: `📄 ${file.name} (Page ${pNum}/${pdf.numPages})`,
+          src: dataUrl,
+          x: 60,
+          y: cursorY,
+          w: cardW
+        });
+        cursorY += cardH + 60;
+      }
+
+      if (cursorY + 400 > page.height) {
+        page.height = cursorY + 600;
+      }
+      scheduleSave();
+      resizeAndRenderCanvas();
+      e.target.value = "";
+    });
+
+    // Sticky Note
+    document.getElementById("addStickyBtn").addEventListener("click", () => {
+      const page = getActivePage();
+      page.stickies = page.stickies || [];
+      page.stickies.push({
+        id: "st-" + Date.now(),
+        x: 120 + (page.stickies.length * 24) % 260,
+        y: Math.round(canvasScroller.scrollTop / zoomLevel) + 80,
+        title: "Value Addition",
+        text: ""
+      });
+      scheduleSave();
+      renderAttachmentsAndStickies(page);
+    });
+
+    // Zoom & Scroll HUD Buttons
+    document.getElementById("zoomInBtn").addEventListener("click", () => applyZoom(zoomLevel + 0.15));
+    document.getElementById("zoomOutBtn").addEventListener("click", () => applyZoom(zoomLevel - 0.15));
+    document.getElementById("zoomResetBtn").addEventListener("click", () => applyZoom(1.0));
+    document.getElementById("scrollTopBtn").addEventListener("click", () => {
+      canvasScroller.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    document.getElementById("undoBtn").addEventListener("click", () => {
+      const page = getActivePage();
+      if (page.strokes && page.strokes.length > 0) {
+        page.strokes.pop();
+        scheduleSave();
+        resizeAndRenderCanvas();
+      }
+    });
+
+    document.getElementById("clearPageBtn").addEventListener("click", () => {
+      if (!confirm("Clear all handwritten strokes, attachments, and stickies on this sheet?")) return;
+      const page = getActivePage();
+      page.strokes = [];
+      page.stickies = [];
+      page.attachments = [];
+      scheduleSave();
+      resizeAndRenderCanvas();
+    });
+
+    document.getElementById("extendPageBtn").addEventListener("click", () => {
+      const page = getActivePage();
+      page.height = (page.height || 2400) + 1200;
+      scheduleSave();
+      resizeAndRenderCanvas();
+    });
+
+    document.getElementById("toggleSidebarBtn").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("collapsed");
+      setTimeout(resizeAndRenderCanvas, 260);
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderSidebar();
+    });
+
+    document.getElementById("addSubjectBtn").addEventListener("click", () => {
+      const name = prompt("Enter new UPSC subject or paper name:");
+      if (!name) return;
+      const colors = ["#d97706", "#2563eb", "#16a34a", "#7c3aed", "#dc2626", "#0d9488"];
+      const color = colors[state.subjects.length % colors.length];
+      const newSubj = {
+        id: "subj-" + Date.now(),
+        name: name.trim(),
+        color,
+        pages: [
+          { id: "p-" + Date.now(), title: "Introduction & Syllabus", starred: false, template: "dotted", height: 2400, strokes: [], stickies: [], attachments: [] }
+        ]
+      };
+      state.subjects.push(newSubj);
+      state.activeSubjectId = newSubj.id;
+      state.activePageId = newSubj.pages[0].id;
+      scheduleSave();
+      renderAll();
+    });
+
+    document.getElementById("backupJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `LBSNAA-UPSC-Notes-Backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("restoreJsonTriggerBtn").addEventListener("click", () => {
+      document.getElementById("restoreJsonInput").click();
+    });
+
+    document.getElementById("restoreJsonInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && Array.isArray(parsed.subjects)) {
+            state = parsed;
+            scheduleSave();
+            renderAll();
+            alert("UPSC notes restored successfully!");
+          }
+        } catch (err) {
+          alert("Invalid backup file.");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("exportPngBtn").addEventListener("click", () => {
+      const page = getActivePage();
+      const link = document.createElement("a");
+      link.download = `${page.title.replace(/[^a-z0-9]/gi, "_")}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    document.getElementById("printPdfBtn").addEventListener("click", () => {
+      window.print();
+    });
+
+    window.addEventListener("resize", resizeAndRenderCanvas);
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+
+    (async function init() {
+      await loadFromDB();
+      updateTouchBehavior();
+      applyZoom(1.0);
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

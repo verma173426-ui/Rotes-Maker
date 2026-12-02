@@ -1,0 +1,10 @@
+{
+  "name": "LBSNAA Folio — UPSC Endless Notebook",
+  "short_name": "LBSNAA Folio",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#161e2e",
+  "theme_color": "#1e293b",
+  "orientation": "any",
+  "description": "Endless handwritten notebook with calligraphy, PDFs, images, links, and touch zoom for UPSC aspirants."
+}
